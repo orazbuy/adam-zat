@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Лобби — Адам Зат</title>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;700;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="/socket.io/socket.io.js"></script>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #13131a;
+    --card: #1c1c28;
+    --border: #2a2a3d;
+    --accent: #7c3aed;
+    --accent2: #06b6d4;
+    --gold: #f59e0b;
+    --text: #f1f0ff;
+    --muted: #8b8aa8;
+    --error: #ef4444;
+    --success: #10b981;
+    --online: #10b981;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+  }
+
+  .navbar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .nav-logo {
+    font-family: 'Unbounded', sans-serif;
+    font-weight: 900;
+    font-size: 1.2rem;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .nav-user {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 0.85rem;
+  }
+  .username-text { font-weight: 600; }
+  .logout-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 6px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.8rem;
+    transition: all 0.2s;
+  }
+  .logout-btn:hover { border-color: var(--error); color: var(--error); }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    gap: 24px;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 24px;
+  }
+
+  .sidebar {}
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .card-title {
+    font-weight: 600;
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--muted);
+    margin-bottom: 16px;
+  }
+
+  /* Stats */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .stat-box {
+    background: var(--surface);
+    border-radius: 10px;
+    padding: 12px;
+    text-align: center;
+  }
+  .stat-value {
+    font-family: 'Unbounded', sans-serif;
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--gold);
+  }
+  .stat-label { font-size: 0.7rem; color: var(--muted); margin-top: 2px; }
+
+  /* Friends */
+  .add-friend-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .add-friend-row input {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 12px;
+    color: var(--text);
+    font-size: 0.85rem;
+    outline: none;
+  }
+  .add-friend-row input:focus { border-color: var(--accent); }
+  .btn-sm {
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    font-size: 0.82rem;
+    font-weight: 600;
+    transition: all 0.2s;
+  }
+  .btn-accent { background: var(--accent); color: white; }
+  .btn-accent:hover { background: #6d28d9; }
+  .btn-success { background: var(--success); color: white; }
+  .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+  .btn-outline:hover { border-color: var(--accent); }
+  .btn-danger { background: var(--error); color: white; }
+
+  .friend-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .friend-item:last-child { border-bottom: none; }
+  .friend-info { display: flex; align-items: center; gap: 10px; }
+  .friend-avatar {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    background: var(--surface);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 0.75rem;
+    position: relative;
+  }
+  .online-dot {
+    position: absolute;
+    bottom: 0; right: 0;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--online);
+    border: 2px solid var(--card);
+  }
+  .friend-name { font-size: 0.9rem; font-weight: 500; }
+  .friend-status { font-size: 0.75rem; color: var(--muted); }
+  .friend-status.online { color: var(--online); }
+
+  /* Notifications */
+  .notif-item {
+    background: var(--surface);
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .notif-text { font-size: 0.85rem; }
+  .notif-actions { display: flex; gap: 6px; }
+  .notif-badge {
+    display: inline-block;
+    background: var(--error);
+    color: white;
+    border-radius: 10px;
+    padding: 2px 6px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    margin-left: 6px;
+  }
+
+  /* Main content */
+  .main-content {}
+  .btn-large {
+    width: 100%;
+    padding: 18px;
+    border-radius: 14px;
+    border: none;
+    cursor: pointer;
+    font-size: 1.05rem;
+    font-weight: 700;
+    font-family: 'Unbounded', sans-serif;
+    transition: all 0.2s;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+  .btn-large-primary {
+    background: linear-gradient(135deg, var(--accent), #5b21b6);
+    color: white;
+  }
+  .btn-large-primary:hover { transform: translateY(-2px); box-shadow: 0 10px 30px rgba(124,58,237,0.35); }
+  .btn-large-secondary {
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+  .btn-large-secondary:hover { border-color: var(--accent2); }
+
+  .join-row {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .join-row input {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    color: var(--text);
+    font-size: 1rem;
+    font-family: 'Unbounded', sans-serif;
+    outline: none;
+    text-transform: uppercase;
+    letter-spacing: 3px;
+  }
+  .join-row input:focus { border-color: var(--accent2); }
+  .join-row input::placeholder { letter-spacing: 1px; font-family: 'Inter', sans-serif; text-transform: none; color: var(--muted); }
+  .join-row .btn-large { width: auto; margin: 0; padding: 14px 24px; border-radius: 10px; font-size: 0.9rem; }
+
+  /* Room waiting */
+  .room-waiting {
+    display: none;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+  }
+  .room-id-display {
+    text-align: center;
+    margin-bottom: 24px;
+  }
+  .room-id-big {
+    font-family: 'Unbounded', sans-serif;
+    font-size: 3rem;
+    font-weight: 900;
+    letter-spacing: 8px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .room-id-label { color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 6px; }
+  .copy-btn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 6px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.8rem;
+    margin-top: 8px;
+    transition: all 0.2s;
+  }
+  .copy-btn:hover { border-color: var(--accent); color: var(--text); }
+
+  .players-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .player-chip {
+    background: var(--surface);
+    border-radius: 10px;
+    padding: 12px;
+    text-align: center;
+  }
+  .player-chip .p-avatar {
+    width: 40px; height: 40px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700;
+    margin: 0 auto 6px;
+  }
+  .player-chip .p-name { font-size: 0.82rem; font-weight: 500; }
+  .player-chip .host-tag { font-size: 0.7rem; color: var(--gold); margin-top: 2px; }
+
+  .invite-friends-list { margin-top: 16px; }
+  .invite-friend-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .invite-friend-row:last-child { border-bottom: none; }
+
+  /* Invite popup */
+  .invite-toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    background: var(--card);
+    border: 1px solid var(--accent);
+    border-radius: 14px;
+    padding: 16px 20px;
+    display: none;
+    z-index: 999;
+    animation: slideIn 0.3s ease;
+    min-width: 280px;
+  }
+  @keyframes slideIn { from { transform: translateX(50px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+  .invite-toast-title { font-weight: 700; margin-bottom: 6px; }
+  .invite-toast-sub { color: var(--muted); font-size: 0.85rem; margin-bottom: 12px; }
+  .invite-toast-actions { display: flex; gap: 8px; }
+
+  .msg-bar {
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    margin-top: 8px;
+    display: none;
+  }
+  .msg-bar.show { display: block; }
+  .msg-bar.error { background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.3); color: #fca5a5; }
+  .msg-bar.success { background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.3); color: #6ee7b7; }
+  .msg-bar.info { background: rgba(6,182,212,0.1); border: 1px solid rgba(6,182,212,0.3); color: #67e8f9; }
+
+  @media (max-width: 700px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<nav class="navbar">
+  <div class="nav-logo">АДАМ ЗАТ</div>
+  <div class="nav-user">
+    <div class="avatar" id="navAvatar">?</div>
+    <span class="username-text" id="navUsername">...</span>
+    <button class="logout-btn" onclick="logout()">Шығу</button>
+  </div>
+</nav>
+
+<div class="layout">
+  <!-- Sidebar -->
+  <div class="sidebar">
+
+    <!-- Stats -->
+    <div class="card">
+      <div class="card-title">Статистика</div>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-value" id="totalScore">0</div>
+          <div class="stat-label">Жалпы балл</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-value" id="gamesPlayed">0</div>
+          <div class="stat-label">Ойындар</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Notifications -->
+    <div class="card" id="notifsCard" style="display:none">
+      <div class="card-title">Хабарландырулар <span class="notif-badge" id="notifCount">0</span></div>
+      <div id="notifsList"></div>
+    </div>
+
+    <!-- Friends -->
+    <div class="card">
+      <div class="card-title">Достар</div>
+      <div class="add-friend-row">
+        <input type="text" id="addFriendInput" placeholder="логин іздеу...">
+        <button class="btn-sm btn-accent" onclick="sendFriendRequest()">+</button>
+      </div>
+      <div id="addFriendMsg" class="msg-bar"></div>
+      <div id="friendsList">
+        <div style="color:var(--muted);font-size:0.85rem;text-align:center;padding:20px 0">Достарыңыз жоқ</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Main -->
+  <div class="main-content">
+
+    <!-- Action buttons -->
+    <div id="mainActions">
+      <button class="btn-large btn-large-primary" onclick="createRoom()">
+        🎮 Жаңа ойын жасау
+      </button>
+      <div class="join-row">
+        <input type="text" id="joinCodeInput" placeholder="Ойын кодын енгізіңіз..." maxlength="6">
+        <button class="btn-large btn-large-secondary" onclick="joinRoom()">Қосылу</button>
+      </div>
+      <div id="actionMsg" class="msg-bar"></div>
+    </div>
+
+    <!-- Room waiting -->
+    <div class="room-waiting" id="roomWaiting">
+      <div class="room-id-display">
+        <div class="room-id-label">Ойын коды</div>
+        <div class="room-id-big" id="displayRoomId">------</div>
+        <button class="copy-btn" onclick="copyRoomId()">📋 Кодты көшіру</button>
+      </div>
+
+      <div class="card-title">Ойыншылар (<span id="playerCount">0</span>/10)</div>
+      <div class="players-list" id="playersList"></div>
+
+      <div id="inviteFriendsSection">
+        <div class="card-title" style="margin-top:16px">Достарды шақыру</div>
+        <div class="invite-friends-list" id="inviteFriendsList"></div>
+      </div>
+
+      <div style="margin-top:20px;display:flex;gap:10px">
+        <button class="btn-sm btn-success" id="startGameBtn" onclick="startGame()" style="padding:12px 24px;font-size:0.95rem">
+          ▶ Ойынды бастау
+        </button>
+        <button class="btn-sm btn-outline" onclick="leaveRoom()">Шығу</button>
+      </div>
+
+      <div id="roomMsg" class="msg-bar"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Invite Toast -->
+<div class="invite-toast" id="inviteToast">
+  <div class="invite-toast-title">🎮 Ойынға шақыру!</div>
+  <div class="invite-toast-sub" id="inviteToastSub">біреу сізді шақырды</div>
+  <div class="invite-toast-actions">
+    <button class="btn-sm btn-accent" onclick="acceptInvite()">Қосылу</button>
+    <button class="btn-sm btn-outline" onclick="declineInvite()">Бас тарту</button>
+  </div>
+</div>
+
+<script>
+  const token = localStorage.getItem('token');
+  const myUsername = localStorage.getItem('username');
+  if (!token) window.location.href = '/';
+
+  let socket;
+  let currentRoomId = null;
+  let pendingInvite = null;
+  let friendsData = [];
+
+  // ── Init ──────────────────────────────────────────────────────────────────────
+  async function init() {
+    document.getElementById('navAvatar').textContent = myUsername?.charAt(0).toUpperCase() || '?';
+    document.getElementById('navUsername').textContent = myUsername || '';
+
+    socket = io({ auth: { token } });
+
+    socket.on('connect', () => console.log('Socket connected'));
+    socket.on('connect_error', e => { if (e.message === 'Invalid token') logout(); });
+
+    socket.on('roomCreated', ({ roomId, room }) => showRoom(roomId, room));
+    socket.on('roomJoined', ({ roomId, room }) => showRoom(roomId, room));
+    socket.on('roomUpdated', room => updateRoom(room));
+    socket.on('playerLeft', ({ username }) => showRoomMsg(`${username} шықты`, 'info'));
+    socket.on('playerReady', ({ username, readyCount, total }) => {});
+    socket.on('roundStart', data => {
+      localStorage.setItem('roundData', JSON.stringify(data));
+      localStorage.setItem('currentRoom', currentRoomId);
+      window.location.href = '/game.html';
+    });
+    socket.on('userOnline', ({ username }) => updateFriendStatus(username, true));
+    socket.on('userOffline', ({ username }) => updateFriendStatus(username, false));
+    socket.on('friendRequest', ({ from }) => {
+      loadFriends();
+      showToastMsg(`${from} сізге дос болуды сұрады`);
+    });
+    socket.on('friendAccepted', ({ by }) => {
+      loadFriends();
+      showToastMsg(`${by} достықты қабылдады`);
+    });
+    socket.on('gameInvite', ({ from, roomId }) => {
+      pendingInvite = { from, roomId };
+      document.getElementById('inviteToastSub').textContent = `${from} сізді ойынға шақырды`;
+      document.getElementById('inviteToast').style.display = 'block';
+      setTimeout(() => { document.getElementById('inviteToast').style.display = 'none'; }, 15000);
+    });
+    socket.on('error', ({ message }) => showActionMsg(message, 'error'));
+
+    await loadFriends();
+  }
+
+  async function loadFriends() {
+    try {
+      const res = await fetch('/api/friends', { headers: { Authorization: 'Bearer ' + token } });
+      const data = await res.json();
+      friendsData = data.friends || [];
+      renderFriends(data);
+      document.getElementById('totalScore').textContent = data.totalScore || 0;
+      document.getElementById('gamesPlayed').textContent = data.gamesPlayed || 0;
+      renderNotifications(data.requests || []);
+    } catch {}
+  }
+
+  function renderFriends(data) {
+    const list = document.getElementById('friendsList');
+    if (!data.friends?.length) {
+      list.innerHTML = '<div style="color:var(--muted);font-size:0.85rem;text-align:center;padding:20px 0">Достарыңыз жоқ</div>';
+      return;
+    }
+    list.innerHTML = data.friends.map(f => `
+      <div class="friend-item">
+        <div class="friend-info">
+          <div class="friend-avatar">
+            ${f.username.charAt(0).toUpperCase()}
+            ${f.online ? '<div class="online-dot"></div>' : ''}
+          </div>
+          <div>
+            <div class="friend-name">${f.username}</div>
+            <div class="friend-status ${f.online ? 'online' : ''}">${f.online ? 'Онлайн' : 'Офлайн'}</div>
+          </div>
+        </div>
+        ${currentRoomId ? `<button class="btn-sm btn-accent" onclick="inviteFriend('${f.username}')">Шақыру</button>` : ''}
+      </div>
+    `).join('');
+  }
+
+  function renderNotifications(requests) {
+    const card = document.getElementById('notifsCard');
+    const list = document.getElementById('notifsList');
+    document.getElementById('notifCount').textContent = requests.length;
+
+    if (!requests.length) { card.style.display = 'none'; return; }
+    card.style.display = 'block';
+
+    list.innerHTML = requests.map(r => `
+      <div class="notif-item">
+        <div class="notif-text">👤 <b>${r}</b> дос болуды сұрады</div>
+        <div class="notif-actions">
+          <button class="btn-sm btn-success" onclick="acceptFriend('${r}')">✓ Қабылдау</button>
+          <button class="btn-sm btn-outline" onclick="declineFriend('${r}')">✕</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function updateFriendStatus(username, online) {
+    friendsData = friendsData.map(f => f.username === username ? { ...f, online } : f);
+    renderFriends({ friends: friendsData });
+  }
+
+  // ── Friends ───────────────────────────────────────────────────────────────────
+  async function sendFriendRequest() {
+    const username = document.getElementById('addFriendInput').value.trim();
+    if (!username) return;
+    try {
+      const res = await fetch('/api/friends/request', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify({ targetUsername: username })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      showAddFriendMsg('Сұраныс жіберілді!', 'success');
+      document.getElementById('addFriendInput').value = '';
+    } catch (e) {
+      showAddFriendMsg(e.message, 'error');
+    }
+  }
+
+  async function acceptFriend(username) {
+    await fetch('/api/friends/accept', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify({ fromUsername: username })
+    });
+    loadFriends();
+  }
+
+  async function declineFriend(username) {
+    await fetch('/api/friends/decline', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify({ fromUsername: username })
+    });
+    loadFriends();
+  }
+
+  // ── Room ──────────────────────────────────────────────────────────────────────
+  function createRoom() { socket.emit('createRoom'); }
+
+  function joinRoom() {
+    const code = document.getElementById('joinCodeInput').value.trim().toUpperCase();
+    if (!code || code.length !== 6) return showActionMsg('6 символды код енгізіңіз', 'error');
+    socket.emit('joinRoom', { roomId: code });
+  }
+
+  function showRoom(roomId, room) {
+    currentRoomId = roomId;
+    document.getElementById('mainActions').style.display = 'none';
+    document.getElementById('roomWaiting').style.display = 'block';
+    document.getElementById('displayRoomId').textContent = roomId;
+    updateRoom(room);
+  }
+
+  function updateRoom(room) {
+    const isHost = room.host === myUsername;
+    document.getElementById('playerCount').textContent = room.players.length;
+    document.getElementById('startGameBtn').style.display = isHost ? 'block' : 'none';
+
+    document.getElementById('playersList').innerHTML = room.players.map(p => `
+      <div class="player-chip">
+        <div class="p-avatar">${p.username.charAt(0).toUpperCase()}</div>
+        <div class="p-name">${p.username}</div>
+        ${p.username === room.host ? '<div class="host-tag">👑 Хост</div>' : ''}
+      </div>
+    `).join('');
+
+    // Invite list
+    const inviteList = document.getElementById('inviteFriendsList');
+    const onlineFriends = friendsData.filter(f => f.online && !room.players.find(p => p.username === f.username));
+    document.getElementById('inviteFriendsSection').style.display = onlineFriends.length ? 'block' : 'none';
+    inviteList.innerHTML = onlineFriends.map(f => `
+      <div class="invite-friend-row">
+        <span>${f.username}</span>
+        <button class="btn-sm btn-accent" onclick="inviteFriend('${f.username}')">Шақыру</button>
+      </div>
+    `).join('');
+  }
+
+  function startGame() {
+    if (!currentRoomId) return;
+    socket.emit('startGame', { roomId: currentRoomId });
+  }
+
+  function leaveRoom() {
+    if (currentRoomId) socket.emit('leaveRoom', { roomId: currentRoomId });
+    currentRoomId = null;
+    document.getElementById('mainActions').style.display = 'block';
+    document.getElementById('roomWaiting').style.display = 'none';
+    loadFriends();
+  }
+
+  function inviteFriend(username) {
+    socket.emit('inviteFriend', { friendUsername: username, roomId: currentRoomId });
+    showRoomMsg(`${username} шақырылды`, 'success');
+  }
+
+  function copyRoomId() {
+    navigator.clipboard.writeText(currentRoomId).then(() => showRoomMsg('Код көшірілді!', 'success'));
+  }
+
+  // ── Invite Toast ──────────────────────────────────────────────────────────────
+  function acceptInvite() {
+    if (!pendingInvite) return;
+    document.getElementById('inviteToast').style.display = 'none';
+    document.getElementById('joinCodeInput').value = pendingInvite.roomId;
+    joinRoom();
+    pendingInvite = null;
+  }
+
+  function declineInvite() {
+    document.getElementById('inviteToast').style.display = 'none';
+    pendingInvite = null;
+  }
+
+  // ── Helpers ───────────────────────────────────────────────────────────────────
+  function showActionMsg(msg, type) {
+    const el = document.getElementById('actionMsg');
+    el.textContent = msg;
+    el.className = 'msg-bar show ' + type;
+    setTimeout(() => el.classList.remove('show'), 3000);
+  }
+  function showRoomMsg(msg, type) {
+    const el = document.getElementById('roomMsg');
+    el.textContent = msg;
+    el.className = 'msg-bar show ' + type;
+    setTimeout(() => el.classList.remove('show'), 3000);
+  }
+  function showAddFriendMsg(msg, type) {
+    const el = document.getElementById('addFriendMsg');
+    el.textContent = msg;
+    el.className = 'msg-bar show ' + type;
+    setTimeout(() => el.classList.remove('show'), 3000);
+  }
+  function showToastMsg(msg) { showActionMsg(msg, 'info'); }
+  function logout() { localStorage.clear(); window.location.href = '/'; }
+
+  // Enter for add friend
+  document.getElementById('addFriendInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') sendFriendRequest();
+  });
+  document.getElementById('joinCodeInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') joinRoom();
+  });
+
+  init();
+</script>
+</body>
+</html>

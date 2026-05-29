@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ойын — Адам Зат</title>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;700;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="/socket.io/socket.io.js"></script>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #13131a;
+    --card: #1c1c28;
+    --border: #2a2a3d;
+    --accent: #7c3aed;
+    --accent2: #06b6d4;
+    --gold: #f59e0b;
+    --text: #f1f0ff;
+    --muted: #8b8aa8;
+    --error: #ef4444;
+    --success: #10b981;
+    --warn: #f59e0b;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── Navbar ── */
+  .navbar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .nav-logo {
+    font-family: 'Unbounded', sans-serif;
+    font-weight: 900;
+    font-size: 1.1rem;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .nav-info { display: flex; align-items: center; gap: 16px; }
+  .round-badge {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 5px 14px;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  .round-badge span { color: var(--text); font-weight: 700; }
+
+  /* ── Timer ── */
+  .timer-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 16px 24px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+  .letter-display {
+    font-family: 'Unbounded', sans-serif;
+    font-size: 2.5rem;
+    font-weight: 900;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    min-width: 60px;
+    text-align: center;
+    animation: pulse 0.5s ease;
+  }
+  @keyframes pulse { from { transform: scale(1.3); } to { transform: scale(1); } }
+  .letter-label {
+    font-size: 0.75rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+  }
+  .timer-circle {
+    position: relative;
+    width: 70px;
+    height: 70px;
+  }
+  .timer-circle svg {
+    transform: rotate(-90deg);
+    width: 70px;
+    height: 70px;
+  }
+  .timer-circle circle {
+    fill: none;
+    stroke-width: 5;
+    stroke-linecap: round;
+    cx: 35; cy: 35; r: 28;
+  }
+  .timer-bg { stroke: var(--border); }
+  .timer-fg {
+    stroke: var(--accent2);
+    stroke-dasharray: 175.93;
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset 1s linear, stroke 0.5s;
+  }
+  .timer-text {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Unbounded', sans-serif;
+    font-weight: 700;
+    font-size: 1.2rem;
+  }
+  .submitted-badge {
+    background: rgba(16,185,129,0.15);
+    border: 1px solid rgba(16,185,129,0.4);
+    color: var(--success);
+    padding: 8px 18px;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    display: none;
+  }
+  .ready-count {
+    font-size: 0.8rem;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  /* ── Game Grid ── */
+  .game-area {
+    flex: 1;
+    padding: 20px 24px;
+    max-width: 1100px;
+    margin: 0 auto;
+    width: 100%;
+  }
+  .grid-header {
+    display: grid;
+    grid-template-columns: 140px repeat(7, 1fr);
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .col-header {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 8px;
+    text-align: center;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+  }
+  .col-header .icon { font-size: 1.3rem; display: block; margin-bottom: 4px; }
+
+  .grid-row {
+    display: grid;
+    grid-template-columns: 140px repeat(7, 1fr);
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .player-label {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .pl-avatar {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 0.7rem;
+    flex-shrink: 0;
+  }
+  .pl-name { font-size: 0.82rem; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .answer-cell {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    position: relative;
+  }
+  .answer-cell input {
+    width: 100%;
+    height: 100%;
+    min-height: 48px;
+    background: transparent;
+    border: none;
+    outline: none;
+    padding: 8px 10px;
+    color: var(--text);
+    font-size: 0.9rem;
+    font-family: 'Inter', sans-serif;
+    text-align: center;
+  }
+  .answer-cell input::placeholder { color: var(--border); }
+  .answer-cell input:focus { background: rgba(124,58,237,0.08); }
+  .answer-cell.other-player { background: var(--surface); }
+  .answer-cell.other-player .cell-text {
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.85rem;
+    color: var(--muted);
+    font-style: italic;
+  }
+
+  .submit-row {
+    margin-top: 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .btn-submit {
+    background: linear-gradient(135deg, var(--accent), #5b21b6);
+    color: white;
+    border: none;
+    border-radius: 12px;
+    padding: 14px 32px;
+    font-size: 1rem;
+    font-weight: 700;
+    font-family: 'Unbounded', sans-serif;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-submit:hover { transform: translateY(-1px); box-shadow: 0 8px 25px rgba(124,58,237,0.4); }
+  .btn-submit:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  /* ── Results Screen ── */
+  .results-screen {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(10,10,15,0.95);
+    z-index: 200;
+    overflow-y: auto;
+    padding: 24px;
+  }
+  .results-inner {
+    max-width: 900px;
+    margin: 0 auto;
+  }
+  .results-title {
+    font-family: 'Unbounded', sans-serif;
+    font-size: 1.8rem;
+    font-weight: 900;
+    text-align: center;
+    margin-bottom: 8px;
+    background: linear-gradient(135deg, var(--gold), #fbbf24);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .results-letter {
+    text-align: center;
+    color: var(--muted);
+    margin-bottom: 24px;
+    font-size: 0.9rem;
+  }
+  .results-letter span {
+    font-family: 'Unbounded', sans-serif;
+    font-size: 1.4rem;
+    color: var(--accent2);
+  }
+
+  /* Scoreboard */
+  .scoreboard {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 24px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+  .score-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px 20px;
+    min-width: 120px;
+    text-align: center;
+    flex-shrink: 0;
+  }
+  .score-card.top { border-color: var(--gold); background: rgba(245,158,11,0.08); }
+  .score-card .sc-rank { font-size: 1.5rem; margin-bottom: 4px; }
+  .score-card .sc-name { font-weight: 600; font-size: 0.9rem; margin-bottom: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .score-card .sc-round { color: var(--success); font-weight: 700; font-size: 1rem; }
+  .score-card .sc-total { color: var(--muted); font-size: 0.75rem; margin-top: 2px; }
+
+  /* Answers table */
+  .answers-table {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    margin-bottom: 20px;
+  }
+  .table-header {
+    display: grid;
+    background: var(--surface);
+    padding: 12px 16px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+  }
+  .table-row {
+    display: grid;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    align-items: center;
+  }
+  .table-row:last-child { border-bottom: none; }
+  .table-row:hover { background: var(--surface); }
+
+  .cell-answer {
+    font-weight: 500;
+    font-size: 0.9rem;
+  }
+  .cell-answer.unique { color: var(--success); }
+  .cell-answer.duplicate { color: var(--warn); }
+  .cell-answer.empty { color: var(--muted); font-style: italic; font-size: 0.8rem; }
+
+  .points-badge {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 10px;
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+  .points-15 { background: rgba(16,185,129,0.2); color: var(--success); }
+  .points-10 { background: rgba(6,182,212,0.2); color: var(--accent2); }
+  .points-5 { background: rgba(245,158,11,0.2); color: var(--gold); }
+  .points-0 { background: rgba(239,68,68,0.1); color: var(--error); }
+
+  .results-actions {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    margin-top: 20px;
+    padding-bottom: 40px;
+  }
+  .btn-results {
+    padding: 14px 28px;
+    border-radius: 12px;
+    border: none;
+    cursor: pointer;
+    font-size: 0.95rem;
+    font-weight: 600;
+    font-family: 'Unbounded', sans-serif;
+    transition: all 0.2s;
+  }
+  .btn-next { background: linear-gradient(135deg, var(--accent), #5b21b6); color: white; }
+  .btn-next:hover { transform: translateY(-1px); box-shadow: 0 8px 25px rgba(124,58,237,0.4); }
+  .btn-leave { background: var(--card); border: 1px solid var(--border); color: var(--text); }
+  .btn-leave:hover { border-color: var(--error); color: var(--error); }
+
+  /* Waiting for others */
+  .waiting-others {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(10,10,15,0.92);
+    z-index: 150;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+  }
+  .waiting-spinner {
+    width: 60px; height: 60px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .waiting-text { font-size: 1.1rem; font-weight: 600; }
+  .waiting-sub { color: var(--muted); font-size: 0.9rem; }
+
+  @media (max-width: 768px) {
+    .grid-header, .grid-row {
+      grid-template-columns: 100px repeat(7, minmax(80px, 1fr));
+      overflow-x: auto;
+    }
+    .game-area { padding: 12px; overflow-x: auto; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Navbar -->
+<nav class="navbar">
+  <div class="nav-logo">АДАМ ЗАТ</div>
+  <div class="nav-info">
+    <div class="round-badge">Раунд <span id="roundNum">1</span></div>
+    <div class="ready-count" id="readyCount"></div>
+  </div>
+</nav>
+
+<!-- Timer Bar -->
+<div class="timer-wrap">
+  <div>
+    <div class="letter-label">Әріп</div>
+    <div class="letter-display" id="letterDisplay">?</div>
+  </div>
+  <div class="timer-circle">
+    <svg viewBox="0 0 70 70">
+      <circle class="timer-bg" cx="35" cy="35" r="28"/>
+      <circle class="timer-fg" id="timerCircle" cx="35" cy="35" r="28"/>
+    </svg>
+    <div class="timer-text" id="timerText">45</div>
+  </div>
+  <div class="submitted-badge" id="submittedBadge">✓ Жауаптар жіберілді</div>
+</div>
+
+<!-- Game Area -->
+<div class="game-area" id="gameArea">
+  <!-- Grid generated by JS -->
+</div>
+
+<div class="submit-row" style="padding:0 24px 20px;max-width:1100px;margin:0 auto;width:100%">
+  <button class="btn-submit" id="submitBtn" onclick="submitAnswers()">Жауаптарды жіберу →</button>
+</div>
+
+<!-- Waiting for others overlay -->
+<div class="waiting-others" id="waitingOthers">
+  <div class="waiting-spinner"></div>
+  <div class="waiting-text">Басқа ойыншыларды күтіп жатырмыз...</div>
+  <div class="waiting-sub" id="waitingSub"></div>
+</div>
+
+<!-- Results Screen -->
+<div class="results-screen" id="resultsScreen">
+  <div class="results-inner">
+    <div class="results-title">🏆 Раунд аяқталды!</div>
+    <div class="results-letter">Әріп: <span id="resultLetter"></span></div>
+
+    <div class="scoreboard" id="scoreboard"></div>
+
+    <div id="answersBreakdown"></div>
+
+    <div class="results-actions">
+      <button class="btn-results btn-next" id="nextRoundBtn" onclick="nextRound()" style="display:none">
+        ▶ Келесі раунд
+      </button>
+      <button class="btn-results btn-leave" onclick="leaveGame()">
+        Лоббиге шығу
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const token = localStorage.getItem('token');
+  const myUsername = localStorage.getItem('username');
+  if (!token) window.location.href = '/';
+
+  const CATEGORIES = ['Адам', 'Зат', 'Жануар', 'Қала', 'Тағам', 'Көлік', 'Кино'];
+  const ICONS = ['👤', '📦', '🐾', '🌆', '🍽️', '🚗', '🎬'];
+
+  let socket;
+  let currentRoom = null;
+  let timerInterval = null;
+  let timeLeft = 45;
+  let submitted = false;
+  let isHost = false;
+  let players = [];
+  let currentLetter = '';
+  let currentRound = 1;
+
+  // ── Init ──────────────────────────────────────────────────────────────────────
+  function init() {
+    const roundData = localStorage.getItem('roundData');
+    if (!roundData) { window.location.href = '/lobby.html'; return; }
+
+    const data = JSON.parse(roundData);
+    currentLetter = data.letter;
+    currentRound = data.round;
+    currentRoom = localStorage.getItem('currentRoom');
+
+    socket = io({ auth: { token } });
+
+    socket.on('connect', () => {
+      // Rejoin room
+      if (currentRoom) socket.emit('joinRoom', { roomId: currentRoom });
+    });
+    socket.on('connect_error', () => logout());
+
+    socket.on('roomJoined', ({ room }) => {
+      players = room.players;
+      isHost = room.host === myUsername;
+      buildGrid(data.letter, data.categories);
+      startTimer(data.timeLimit || 45);
+      document.getElementById('roundNum').textContent = data.round;
+      document.getElementById('letterDisplay').textContent = data.letter;
+    });
+
+    socket.on('roomUpdated', (room) => {
+      players = room.players;
+      isHost = room.host === myUsername;
+    });
+
+    socket.on('playerReady', ({ readyCount, total }) => {
+      document.getElementById('readyCount').textContent = `${readyCount}/${total} дайын`;
+    });
+
+    socket.on('roundEnd', (data) => {
+      clearInterval(timerInterval);
+      showResults(data);
+    });
+
+    socket.on('roundStart', (data) => {
+      localStorage.setItem('roundData', JSON.stringify(data));
+      window.location.reload();
+    });
+
+    socket.on('error', ({ message }) => {
+      alert(message);
+    });
+  }
+
+  // ── Build Grid ────────────────────────────────────────────────────────────────
+  function buildGrid(letter, cats) {
+    const area = document.getElementById('gameArea');
+    area.innerHTML = '';
+
+    // Header row
+    const header = document.createElement('div');
+    header.className = 'grid-header';
+    header.innerHTML = `<div class="col-header"><span class="icon">👤</span>Ойыншы</div>`;
+    cats.forEach((cat, i) => {
+      header.innerHTML += `<div class="col-header"><span class="icon">${ICONS[i]}</span>${cat}</div>`;
+    });
+    area.appendChild(header);
+
+    // My row
+    const myRow = document.createElement('div');
+    myRow.className = 'grid-row';
+    myRow.id = 'myRow';
+    myRow.innerHTML = `
+      <div class="player-label">
+        <div class="pl-avatar">${myUsername.charAt(0).toUpperCase()}</div>
+        <div class="pl-name">${myUsername}</div>
+      </div>`;
+    cats.forEach((cat, i) => {
+      myRow.innerHTML += `
+        <div class="answer-cell">
+          <input type="text" id="ans_${i}" placeholder="${letter}..." maxlength="30"
+            oninput="validateInput(this, '${letter}')"
+            onkeydown="handleKey(event, ${i}, ${cats.length})">
+        </div>`;
+    });
+    area.appendChild(myRow);
+
+    // Focus first input
+    setTimeout(() => document.getElementById('ans_0')?.focus(), 100);
+  }
+
+  function validateInput(input, letter) {
+    const val = input.value;
+    if (val && !val.toUpperCase().startsWith(letter)) {
+      input.style.color = 'var(--error)';
+    } else {
+      input.style.color = 'var(--text)';
+    }
+  }
+
+  function handleKey(e, index, total) {
+    if (e.key === 'Tab' || e.key === 'Enter') {
+      e.preventDefault();
+      const next = document.getElementById(`ans_${index + 1}`);
+      if (next) next.focus();
+      else if (e.key === 'Enter') submitAnswers();
+    }
+  }
+
+  // ── Timer ─────────────────────────────────────────────────────────────────────
+  function startTimer(seconds) {
+    timeLeft = seconds;
+    const circle = document.getElementById('timerCircle');
+    const circumference = 175.93;
+
+    function update() {
+      const ratio = timeLeft / seconds;
+      circle.style.strokeDashoffset = circumference * (1 - ratio);
+
+      if (timeLeft <= 10) {
+        circle.style.stroke = 'var(--error)';
+        document.getElementById('timerText').style.color = 'var(--error)';
+      } else if (timeLeft <= 20) {
+        circle.style.stroke = 'var(--warn)';
+      }
+
+      document.getElementById('timerText').textContent = timeLeft;
+
+      if (timeLeft <= 0) {
+        clearInterval(timerInterval);
+        if (!submitted) submitAnswers();
+        return;
+      }
+      timeLeft--;
+    }
+
+    update();
+    timerInterval = setInterval(update, 1000);
+  }
+
+  // ── Submit ────────────────────────────────────────────────────────────────────
+  function submitAnswers() {
+    if (submitted) return;
+    submitted = true;
+
+    const answers = CATEGORIES.map((_, i) => {
+      const input = document.getElementById(`ans_${i}`);
+      return input ? input.value.trim() : '';
+    });
+
+    // Disable inputs
+    CATEGORIES.forEach((_, i) => {
+      const input = document.getElementById(`ans_${i}`);
+      if (input) input.disabled = true;
+    });
+
+    document.getElementById('submitBtn').disabled = true;
+    document.getElementById('submittedBadge').style.display = 'block';
+
+    // Show waiting overlay
+    document.getElementById('waitingOthers').style.display = 'flex';
+
+    socket.emit('submitAnswers', { roomId: currentRoom, answers });
+  }
+
+  // ── Results ───────────────────────────────────────────────────────────────────
+  function showResults(data) {
+    document.getElementById('waitingOthers').style.display = 'none';
+    document.getElementById('resultsScreen').style.display = 'block';
+    document.getElementById('resultLetter').textContent = data.letter;
+
+    // Sort players by round score
+    const sorted = [...data.totalScores].sort((a, b) => b.score - a.score);
+
+    // Scoreboard
+    const rankEmojis = ['🥇', '🥈', '🥉'];
+    document.getElementById('scoreboard').innerHTML = sorted.map((p, i) => `
+      <div class="score-card ${i === 0 ? 'top' : ''}">
+        <div class="sc-rank">${rankEmojis[i] || (i + 1)}</div>
+        <div class="sc-name">${p.username}</div>
+        <div class="sc-round">+${data.roundScores[p.username] || 0} балл</div>
+        <div class="sc-total">Жалпы: ${p.score}</div>
+      </div>
+    `).join('');
+
+    // Answers breakdown per category
+    const breakdown = document.getElementById('answersBreakdown');
+    breakdown.innerHTML = '';
+
+    const allPlayers = data.totalScores.map(p => p.username);
+    const colCount = allPlayers.length + 2;
+
+    CATEGORIES.forEach((cat, catIdx) => {
+      const catAnswers = {};
+      allPlayers.forEach(p => {
+        catAnswers[p] = (data.answers[p]?.[catIdx] || '').trim();
+      });
+
+      const values = Object.values(catAnswers).filter(v => v);
+      const counts = {};
+      values.forEach(v => { counts[v.toUpperCase()] = (counts[v.toUpperCase()] || 0) + 1; });
+
+      const table = document.createElement('div');
+      table.className = 'answers-table';
+      table.style.marginBottom = '12px';
+
+      // Category header
+      table.innerHTML = `
+        <div style="padding:12px 16px;background:var(--surface);border-bottom:1px solid var(--border);
+          font-weight:700;font-size:0.9rem;display:flex;align-items:center;gap:8px">
+          ${ICONS[catIdx]} ${cat}
+        </div>`;
+
+      // Player answers
+      allPlayers.forEach(player => {
+        const ans = catAnswers[player];
+        const ansUp = ans.toUpperCase();
+        let cls = 'empty';
+        let pts = 0;
+        let ptsCls = 'points-0';
+
+        if (ans) {
+          const dupCount = counts[ansUp] || 1;
+          if (allPlayers.filter(p => catAnswers[p]).length === 1) {
+            cls = 'unique'; pts = 15; ptsCls = 'points-15';
+          } else if (dupCount > 1) {
+            cls = 'duplicate'; pts = 5; ptsCls = 'points-5';
+          } else {
+            cls = 'unique'; pts = 10; ptsCls = 'points-10';
+          }
+        }
+
+        const isMe = player === myUsername;
+        table.innerHTML += `
+          <div class="table-row" style="grid-template-columns:130px 1fr auto;
+            ${isMe ? 'background:rgba(124,58,237,0.05);' : ''}">
+            <div style="display:flex;align-items:center;gap:8px">
+              <div style="width:24px;height:24px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));
+                display:flex;align-items:center;justify-content:center;font-size:0.65rem;font-weight:700;flex-shrink:0">
+                ${player.charAt(0).toUpperCase()}
+              </div>
+              <span style="font-size:0.82rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${player}</span>
+            </div>
+            <div class="cell-answer ${cls}">${ans || '—'}</div>
+            <div><span class="points-badge ${ptsCls}">${ans ? '+' + pts : '—'}</span></div>
+          </div>`;
+      });
+
+      breakdown.appendChild(table);
+    });
+
+    // Show next round btn only for host
+    if (isHost) {
+      document.getElementById('nextRoundBtn').style.display = 'block';
+    }
+  }
+
+  function nextRound() {
+    socket.emit('nextRound', { roomId: currentRoom });
+  }
+
+  function leaveGame() {
+    if (currentRoom) socket.emit('leaveRoom', { roomId: currentRoom });
+    localStorage.removeItem('roundData');
+    window.location.href = '/lobby.html';
+  }
+
+  function logout() { localStorage.clear(); window.location.href = '/'; }
+
+  // Store room ID before navigating
+  window.addEventListener('beforeunload', () => {
+    if (currentRoom) localStorage.setItem('currentRoom', currentRoom);
+  });
+
+  // Get room from lobby
+  const roomFromStorage = localStorage.getItem('currentRoom');
+  if (roomFromStorage) currentRoom = roomFromStorage;
+
+  init();
+</script>
+</body>
+</html>
